@@ -1,0 +1,2 @@
+INSERT INTO guide_knowledge(title,content,status) SELECT '配送与运费','本演示商城统一免运费。发货与物流仅为演示模拟，不产生真实物流。订单金额由服务端根据下单时SKU价格重新计算。','PUBLISHED' WHERE NOT EXISTS(SELECT 1 FROM guide_knowledge WHERE title='配送与运费');
+INSERT INTO guide_knowledge(title,content,status) SELECT '售后与退款','未发货的已支付订单可申请整单仅退款；已发货或已完成订单须申请退货退款，审核通过后填写退货物流，管理员验收后模拟退款。审核拒绝或用户撤销后可重新申请。退款不会产生真实资金流动。','PUBLISHED' WHERE NOT EXISTS(SELECT 1 FROM guide_knowledge WHERE title='售后与退款');

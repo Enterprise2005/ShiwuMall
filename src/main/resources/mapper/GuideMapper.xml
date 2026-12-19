@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.mapper.GuideMapper"><select id="products" resultType="map">
+SELECT p.id,p.name,MIN(s.price) price FROM catalog_product p JOIN catalog_sku s ON s.product_id=p.id
+WHERE p.enabled=TRUE AND s.enabled=TRUE AND s.stock&gt;s.reserved
+<if test="categoryId != null">AND p.category_id=#{categoryId}</if>
+<if test="budget != null">AND s.price&lt;=#{budget}</if>
+<if test="keyword != null and keyword != ''">AND LOCATE(#{keyword},p.name)&gt;0</if>
+GROUP BY p.id,p.name ORDER BY MIN(s.price),p.id LIMIT 6
+</select></mapper>

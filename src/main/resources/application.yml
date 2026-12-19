@@ -1,0 +1,43 @@
+server:
+  port: ${SERVER_PORT:8090}
+  servlet:
+    session:
+      timeout: 30d
+      cookie:
+        name: SHIWU_MALL_SESSION
+        max-age: 30d
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
+spring:
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:shiwu_mall}?connectionTimeZone=%2B00:00&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+    username: ${DB_USER:shiwu_mall}
+    password: ${DB_PASSWORD}
+  flyway:
+    clean-disabled: true
+  session:
+    jdbc:
+      initialize-schema: never
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+logging:
+  pattern:
+    level: '%5p [traceId:%X{traceId:-}]'

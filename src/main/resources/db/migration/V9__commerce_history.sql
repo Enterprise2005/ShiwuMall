@@ -1,0 +1,3 @@
+CREATE TABLE commerce_order_event(id BIGINT PRIMARY KEY AUTO_INCREMENT,order_id BIGINT NOT NULL,actor_id BIGINT NOT NULL,event VARCHAR(32) NOT NULL,created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(order_id) REFERENCES commerce_order(id));
+ALTER TABLE commerce_order ADD COLUMN freight DECIMAL(12,2) NOT NULL DEFAULT 0,ADD CONSTRAINT chk_commerce_total CHECK(total>=0),ADD CONSTRAINT chk_commerce_freight CHECK(freight=0);
+ALTER TABLE commerce_item ADD CONSTRAINT chk_commerce_quantity CHECK(quantity>0),ADD CONSTRAINT chk_commerce_price CHECK(price>0),ADD FOREIGN KEY(order_id) REFERENCES commerce_order(id);

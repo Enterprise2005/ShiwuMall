@@ -1,0 +1,1 @@
+ALTER TABLE mall_user ADD COLUMN guide_chat_version BIGINT NOT NULL DEFAULT 0;

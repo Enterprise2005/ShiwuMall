@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.mapper.CatalogMapper">
+<!-- 有可售规格时显示实际可购买的最低价，全部售罄时仍保留规格标价。 -->
+<sql id="displayPrice">
+ (SELECT COALESCE(MIN(CASE WHEN stock &gt; reserved THEN price END),MIN(price))
+    FROM catalog_sku WHERE product_id=p.id AND enabled=TRUE)
+</sql>
+<select id="productWindow" resultType="map">SELECT p.*, <include refid="displayPrice"/> price,(SELECT id FROM catalog_image WHERE product_id=p.id ORDER BY sort_order,id LIMIT 1) imageId FROM catalog_product p WHERE (#{admin}=TRUE OR (p.enabled=TRUE AND EXISTS(SELECT 1 FROM catalog_sku sellable WHERE sellable.product_id=p.id AND sellable.enabled=TRUE))) <if test="q != null and q != ''">AND LOCATE(#{q},p.name)&gt;0</if><if test="categoryId != null">AND p.category_id=#{categoryId}</if> ORDER BY <choose><when test="sort == 'price_asc'">price ASC,p.id DESC</when><when test="sort == 'price_desc'">price DESC,p.id DESC</when><otherwise>p.id DESC</otherwise></choose> LIMIT #{limit} OFFSET #{offset}</select>
+<select id="product" resultType="map">SELECT * FROM catalog_product WHERE id=#{id}</select>
+<select id="adminImageData" resultType="map">SELECT mime,data FROM catalog_image WHERE id=#{id}</select>
+<select id="categories" resultType="map">SELECT * FROM catalog_category ORDER BY id</select>
+<select id="lockCategories" resultType="map">SELECT * FROM catalog_category ORDER BY id FOR UPDATE</select>
+<select id="lockCategory" resultType="map">SELECT id FROM catalog_category WHERE id=#{id} FOR UPDATE</select>
+<select id="skus" resultType="map">SELECT * FROM catalog_sku WHERE product_id=#{id} ORDER BY id</select>
+<select id="images" resultType="map">SELECT id,mime,sort_order FROM catalog_image WHERE product_id=#{id} ORDER BY sort_order,id</select>
+<insert id="category"><choose><when test="id == null">INSERT INTO catalog_category(name,parent_id) VALUES(#{b.name},#{b.parentId})</when><otherwise>UPDATE catalog_category SET name=#{b.name},parent_id=#{b.parentId} WHERE id=#{id}</otherwise></choose></insert>
+<insert id="saveProduct"><choose><when test="id == null">INSERT INTO catalog_product(category_id,name,description,enabled) VALUES(#{b.categoryId},#{b.name},#{b.description},#{b.enabled})</when><otherwise>UPDATE catalog_product SET category_id=#{b.categoryId},name=#{b.name},description=#{b.description},enabled=#{b.enabled} WHERE id=#{id}</otherwise></choose></insert>
+<insert id="saveSku"><choose><when test="id == null">INSERT INTO catalog_sku(product_id,name,specs,price,stock,enabled) VALUES(#{b.productId},#{b.name},#{b.specs},#{b.price},#{b.stock},#{b.enabled})</when><otherwise>UPDATE catalog_sku SET name=#{b.name},specs=#{b.specs},price=#{b.price},enabled=#{b.enabled} WHERE id=#{id} AND product_id=#{b.productId}</otherwise></choose></insert>
+<update id="adjust">UPDATE catalog_sku SET stock=stock+#{delta} WHERE id=#{id} AND stock+#{delta} &gt;= reserved AND stock+#{delta} &lt;= 2147483647</update>
+<select id="lockActor" resultType="map">SELECT id FROM mall_user WHERE id=#{actor} FOR UPDATE</select>
+<insert id="audit">INSERT INTO catalog_inventory_audit(sku_id,actor_id,delta,reason) VALUES(#{id},#{actor},#{b.delta},#{b.reason})</insert>
+<select id="audits" resultType="map"> SELECT a.* FROM catalog_inventory_audit a
+ <if test="productId != null">
+  JOIN catalog_sku s ON s.id=a.sku_id WHERE s.product_id=#{productId}
+ </if>
+ ORDER BY a.id DESC LIMIT 200</select>
+<select id="favorites" resultType="map">SELECT p.*, CASE WHEN p.enabled THEN <include refid="displayPrice"/> END price,(SELECT id FROM catalog_image WHERE product_id=p.id AND p.enabled=TRUE ORDER BY sort_order,id LIMIT 1) imageId FROM catalog_product p JOIN catalog_favorite f ON f.product_id=p.id WHERE f.user_id=#{userId} ORDER BY p.id DESC</select>
+<insert id="favorite">INSERT IGNORE INTO catalog_favorite(user_id,product_id) VALUES(#{userId},#{id})</insert>
+<delete id="unfavorite">DELETE FROM catalog_favorite WHERE user_id=#{userId} AND product_id=#{id}</delete>
+<insert id="image">INSERT INTO catalog_image(product_id,mime,data) VALUES(#{id},#{mime},#{data})</insert>
+<select id="imageData" resultType="map">SELECT i.mime,i.data FROM catalog_image i JOIN catalog_product p ON p.id=i.product_id WHERE i.id=#{id} AND p.enabled=TRUE</select>
+<update id="disable">UPDATE catalog_product SET enabled=FALSE WHERE id=#{id}</update>
+<delete id="deleteCategory">DELETE c FROM catalog_category c LEFT JOIN catalog_product p ON p.category_id=c.id LEFT JOIN catalog_category child ON child.parent_id=c.id WHERE c.id=#{id} AND p.id IS NULL AND child.id IS NULL</delete><delete id="deleteImage">DELETE FROM catalog_image WHERE id=#{id}</delete><select id="dashboard" resultType="map">SELECT (SELECT COUNT(*) FROM commerce_order) orderCount,(SELECT COALESCE(SUM(total),0) FROM commerce_order WHERE status IN ('PAID','SHIPPED','COMPLETED','REFUNDED')) paidAmount,(SELECT COALESCE(SUM(total),0) FROM commerce_order WHERE status='REFUNDED') refundAmount,(SELECT COALESCE(SUM(total),0) FROM commerce_order WHERE status IN ('PAID','SHIPPED','COMPLETED')) netSales,(SELECT COUNT(*) FROM catalog_product) products,(SELECT COUNT(*) FROM catalog_sku) skus,(SELECT COALESCE(SUM(stock-reserved),0) FROM catalog_sku) availableStock,(SELECT COUNT(*) FROM catalog_sku WHERE stock-reserved &lt;=5) lowStock</select><update id="imageOrder">UPDATE catalog_image SET sort_order=#{order} WHERE id=#{id}</update><select id="isAdmin" resultType="int">SELECT COUNT(*) FROM mall_user WHERE id=#{actor} AND role='ADMIN' AND enabled=TRUE</select>
+<insert id="managementAudit">INSERT INTO management_audit(actor_id,action,target) VALUES(#{actor},#{action},#{target})</insert>
+<select id="ranking" resultType="map">SELECT i.sku_id,i.name,SUM(i.quantity) quantity,SUM(i.quantity*i.price) revenue FROM commerce_item i JOIN commerce_order o ON o.id=i.order_id WHERE o.status IN ('PAID','SHIPPED','COMPLETED') GROUP BY i.sku_id,i.name ORDER BY quantity DESC,i.sku_id LIMIT 10</select>
+<select id="lowStock" resultType="map">SELECT id,name,stock,reserved,stock-reserved available FROM catalog_sku WHERE enabled=TRUE AND stock-reserved &lt;=5 ORDER BY available,id LIMIT 100</select>
+<select id="productCount" resultType="long">SELECT COUNT(*) FROM catalog_product</select></mapper>

@@ -1,0 +1,10 @@
+package com.mall.config;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+class DatabaseSafetyConfigTest {
+ @Test void rejectsOldDatabaseBeforeInstantiatingBeans(){var env=new org.springframework.mock.env.MockEnvironment().withProperty("spring.datasource.url","jdbc:mysql://localhost:3306/legacy_shop");var factory=new org.springframework.beans.factory.support.DefaultListableBeanFactory();assertThrows(IllegalStateException.class,()->DatabaseSafetyConfig.guardBeforeDatabaseInitialization(env).postProcessBeanFactory(factory));}
+ @Test void refusesOldAndAmbiguousDatabaseNames(){assertDoesNotThrow(()->new DatabaseSafetyConfig("jdbc:mysql://localhost:3306/shiwu_mall?connectionTimeZone=UTC"));assertDoesNotThrow(()->new DatabaseSafetyConfig("jdbc:mysql://localhost:3306/shiwu_mall_test"));assertThrows(IllegalStateException.class,()->new DatabaseSafetyConfig("jdbc:mysql://localhost:3306/smart_shop"));assertThrows(IllegalStateException.class,()->new DatabaseSafetyConfig("jdbc:mysql://localhost/shiwu_mall_backup"));}
+ @Test void demoProfileCannotSeedTheTestDatabase(){for(String suffix:java.util.List.of("","?connectionTimeZone=UTC")){var env=new org.springframework.mock.env.MockEnvironment().withProperty("spring.datasource.url","jdbc:mysql://localhost:3311/shiwu_mall_test"+suffix);env.setActiveProfiles("demo");assertThrows(IllegalStateException.class,()->DatabaseSafetyConfig.guardBeforeDatabaseInitialization(env).postProcessBeanFactory(new org.springframework.beans.factory.support.DefaultListableBeanFactory()));}}
+ @Test void allowedProfilesStillStartBeforeDatabaseInitialization(){for(boolean demo:java.util.List.of(false,true)){var env=new org.springframework.mock.env.MockEnvironment().withProperty("spring.datasource.url","jdbc:mysql://localhost:3311/"+(demo?"shiwu_mall":"shiwu_mall_test"));if(demo)env.setActiveProfiles("demo");assertDoesNotThrow(()->DatabaseSafetyConfig.guardBeforeDatabaseInitialization(env).postProcessBeanFactory(new org.springframework.beans.factory.support.DefaultListableBeanFactory()));}}
+
+}

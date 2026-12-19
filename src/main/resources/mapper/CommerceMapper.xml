@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.mapper.CommerceMapper">
+<select id="addresses" resultType="map">select * from commerce_address where user_id=#{args[0]}</select>
+<select id="cart" resultType="map">select c.*,p.name as product_name,s.name,s.name as sku_name,s.price,s.stock,s.reserved,p.enabled as product_enabled,s.enabled as sku_enabled,(s.price &lt;&gt; c.quoted_price) as price_changed,(s.stock-s.reserved) as available from commerce_cart c join catalog_sku s on s.id=c.sku_id join catalog_product p on p.id=s.product_id where c.user_id=#{args[0]}</select>
+<select id="orders" resultType="map">select * from commerce_order where user_id=#{args[0]} order by id desc</select>
+<select id="aftersales" resultType="map">select * from commerce_aftersale where user_id=#{args[0]}</select>
+<update id="clearDefault">update commerce_address set is_default=false where user_id=#{args[0]}</update>
+<update id="insertAddress">insert into commerce_address(user_id,recipient,phone,detail,is_default) values(#{args[0]},#{args[1]},#{args[2]},#{args[3]},#{args[4]})</update>
+<delete id="deletePurchasedLine">
+ delete from commerce_cart where user_id=#{user} and sku_id=#{sku} and quantity &lt;= #{qty}
+</delete>
+<update id="subtractPurchasedQuantity">
+ update commerce_cart set quantity=quantity-#{qty} where user_id=#{user} and sku_id=#{sku} and quantity &gt; #{qty}
+</update>
+<update id="deleteCart">delete from commerce_cart where user_id=#{args[0]} and sku_id=#{args[1]}</update>
+<select id="lockCartPrice" resultType="java.math.BigDecimal" useCache="false" flushCache="true">
+ select s.price from catalog_sku s join catalog_product p on p.id=s.product_id
+ where s.id=#{sku} and s.enabled=true and p.enabled=true for share
+</select>
+<insert id="upsertCart">
+ insert into commerce_cart(user_id,sku_id,quantity,quoted_price)
+ values(#{user},#{sku},#{quantity},#{price})
+ on duplicate key update quantity=#{quantity}
+</insert>
+<select id="lockUser" resultType="map">select id from mall_user where id=#{args[0]} for update</select>
+<select id="findIdempotentOrder" resultType="map">select * from commerce_order where user_id=#{args[0]} and idempotency_key=#{args[1]}</select>
+<select id="ownedAddress" resultType="map">select * from commerce_address where id=#{args[0]} and user_id=#{args[1]}</select>
+<select id="lockSku" resultType="map">select s.*,p.name as product_name,p.image_path as image_path_snapshot from catalog_sku s join catalog_product p on p.id=s.product_id where s.id=#{args[0]} and s.enabled=true and p.enabled=true for update of s for share of p</select>
+<update id="insertOrder">insert into commerce_order(user_id,idempotency_key,address_snapshot,total) values(#{args[0]},#{args[1]},#{args[2]},#{args[3]})</update>
+<select id="lastInsertId" resultType="map">select last_insert_id()</select>
+<update id="reserveStock">update catalog_sku set reserved=reserved+#{args[0]} where id=#{args[1]}</update>
+<update id="insertItem">insert into commerce_item(order_id,sku_id,name,price,quantity) values(#{args[0]},#{args[1]},#{args[2]},#{args[3]},#{args[4]})</update>
+<select id="order" resultType="map">select * from commerce_order where id=#{args[0]}</select>
+<select id="lockOrder" resultType="map">select * from commerce_order where id=#{args[0]} for update</select>
+<select id="orderItems" resultType="map">select sku_id,quantity from commerce_item where order_id=#{args[0]} order by sku_id</select>
+<update id="payStock">update catalog_sku set stock=stock-#{args[0]},reserved=reserved-#{args[1]} where id=#{args[2]} and stock &gt;= #{args[0]} and reserved &gt;= #{args[1]}</update>
+<update id="releaseStock">update catalog_sku set reserved=reserved-#{args[0]} where id=#{args[1]} and reserved &gt;= #{args[0]}</update>
+<update id="updateOrder">update commerce_order set status=#{args[0]} where id=#{args[1]}</update>
+<select id="ownedOrder" resultType="map">select * from commerce_order where id=#{args[0]} and user_id=#{args[1]}</select>
+<select id="items" resultType="map">
+ select i.*,case when r.id is null then 0 else 1 end as reviewed
+ from commerce_item i left join commerce_review r on r.order_id=i.order_id and r.sku_id=i.sku_id
+ where i.order_id=#{args[0]} order by i.id
+</select>
+<update id="makeDefault">update commerce_address set is_default=true where user_id=#{user} and id=#{id}</update>
+<update id="updateAddress">update commerce_address set recipient=#{args[0]},phone=#{args[1]},detail=#{args[2]},is_default=#{args[3]} where id=#{args[4]} and user_id=#{args[5]}</update>
+<update id="deleteAddress">delete from commerce_address where id=#{args[0]} and user_id=#{args[1]}</update>
+<select id="lockOwnedOrder" resultType="map">select * from commerce_order where id=#{args[0]} and user_id=#{args[1]} for update</select>
+<update id="insertAftersale">insert into commerce_aftersale(order_id,user_id,type,reason) values(#{args[0]},#{args[1]},#{args[2]},#{args[3]}) on duplicate key update audit_reason=if(status in ('REJECTED','REVOKED'),NULL,audit_reason),reason=if(status in ('REJECTED','REVOKED'),values(reason),reason),type=if(status in ('REJECTED','REVOKED'),values(type),type),status=if(status in ('REJECTED','REVOKED'),'REQUESTED',status)</update>
+<select id="aftersale" resultType="map">select * from commerce_aftersale where id=#{args[0]}</select>
+<select id="lockAftersale" resultType="map">select * from commerce_aftersale where id=#{args[0]} for update</select>
+<update id="rejectAftersale">update commerce_aftersale set status=&#x27;REJECTED&#x27;,audit_reason=#{args[1]} where id=#{args[0]}</update>
+<update id="approveReturn">update commerce_aftersale set status=&#x27;RETURN_REQUIRED&#x27; where id=#{args[0]}</update>
+<update id="restock">update catalog_sku set stock=stock+#{args[0]} where id=#{args[1]} and stock+#{args[0]} &lt;=2147483647</update>
+<update id="refundOrder">update commerce_order set status=&#x27;REFUNDED&#x27; where id=#{args[0]}</update>
+<update id="refundAftersale">update commerce_aftersale set status=&#x27;REFUNDED&#x27; where id=#{args[0]}</update>
+<update id="markReturned">update commerce_aftersale set status=&#x27;RETURNED&#x27;,tracking=#{args[2]} where id=#{args[0]} and user_id=#{args[1]} and status=&#x27;RETURN_REQUIRED&#x27;</update>
+<select id="lockReviewableOrder" resultType="long">
+ select o.id from commerce_order o join commerce_item i on i.order_id=o.id
+ where o.id=#{order} and o.user_id=#{user} and o.status='COMPLETED' and i.sku_id=#{sku}
+ limit 1 for update of o
+</select>
+<update id="insertReview">insert into commerce_review(user_id,order_id,sku_id,rating,content,anonymous) values(#{args[0]},#{args[1]},#{args[2]},#{args[3]},#{args[4]},#{args[5]})</update>
+<!-- CURRENT_TIMESTAMP 取语句开始时间，支付必须等拿到订单锁后再读时钟。 -->
+<select id="paymentExpired" resultType="boolean" useCache="false" flushCache="true">
+ select created_at &lt;= current_timestamp - interval 30 minute from commerce_order where id=#{id} for update
+</select>
+<select id="expiredOrders" resultType="map">select id,user_id from commerce_order where status=&#x27;UNPAID&#x27; and created_at &lt;= current_timestamp - interval 30 minute</select>
+
+<select id="adminActor" resultType="map">select id from mall_user where id=#{id} and role='ADMIN' and enabled=true</select>
+<select id="adminOrders" resultType="map">select * from commerce_order order by id desc</select>
+<select id="adminAftersales" resultType="map">select * from commerce_aftersale order by id desc</select>
+<select id="productReviews" resultType="map">select r.id,r.sku_id,r.rating,r.content,r.anonymous,case when r.anonymous then '匿名用户' else u.nickname end as nickname,(o.status='REFUNDED') as refunded from commerce_review r join mall_user u on u.id=r.user_id join commerce_order o on o.id=r.order_id join catalog_sku s on s.id=r.sku_id where s.product_id=#{id} order by r.id desc limit 100</select>
+<update id="revoke">update commerce_aftersale set status='REVOKED' where id=#{id} and user_id=#{user} and status='REQUESTED'</update>
+<!-- 锁定订单后使用当前读，避免管理员鉴权建立的旧快照遗漏刚提交的退款。 -->
+<select id="pendingAftersales" resultType="map">select id,status,type,reason from commerce_aftersale where order_id=#{id} and status in ('REQUESTED','RETURN_REQUIRED','RETURNED') for update</select>
+
+<insert id="ledger">insert into commerce_stock_ledger(order_id,sku_id,event,quantity) values(#{order},#{sku},#{event},#{quantity})</insert>
+<insert id="payment">insert into commerce_payment(order_id,amount,status) values(#{order},#{amount},'PAID')</insert>
+<update id="refundPayment">
+ update commerce_payment p join commerce_order o on o.id=p.order_id
+ set p.status='REFUNDED'
+ where p.order_id=#{order} and p.status='PAID' and p.amount=o.total
+</update>
+<update id="snapshotSpecs">update commerce_item set product_id=(select product_id from catalog_sku where id=#{sku}),product_name=#{productName},image_path_snapshot=#{imagePath},specs_snapshot=#{specs},image_snapshot=(select i.data from catalog_image i join catalog_sku s on s.product_id=i.product_id where s.id=#{sku} order by i.sort_order,i.id limit 1),image_mime=(select i.mime from catalog_image i join catalog_sku s on s.product_id=i.product_id where s.id=#{sku} order by i.sort_order,i.id limit 1) where order_id=#{order} and sku_id=#{sku}</update>
+<select id="returnAddress" resultType="map">select return_address from commerce_settings where id=1</select>
+<update id="setReturnAddress">update commerce_settings set return_address=#{address} where id=1</update>
+<insert id="orderEvent">insert into commerce_order_event(order_id,actor_id,event) values(#{order},#{actor},#{event})</insert>
+<update id="shipping">update commerce_order set carrier=#{carrier},tracking=#{tracking} where id=#{id}</update>
+<select id="events" resultType="map">select event,created_at from commerce_order_event where order_id=#{id} order by id</select>
+<insert id="managementAudit">insert into management_audit(actor_id,action,target) values(#{actor},#{action},#{target})</insert>
+<select id="cartQuantity" resultType="int">select quantity from commerce_cart where user_id=#{user} and sku_id=#{sku}</select>
+<sql id="pageTable"><choose><when test="kind == 'orders'">commerce_order</when><otherwise>commerce_aftersale</otherwise></choose></sql>
+<sql id="pageFilter">
+ <where>
+  <if test="user != null"> user_id=#{user} </if>
+  <if test="status != ''"> AND status=#{status} </if>
+  <if test="orderId != null"> AND <choose><when test="kind == 'orders'"> id </when><otherwise> order_id </otherwise></choose> = #{orderId} </if>
+ </where>
+</sql>
+<select id="pageRows" resultType="map">
+ select
+ <choose>
+  <when test="kind == 'orders' and user == null">id,user_id,status,total,freight,created_at</when>
+  <otherwise>*</otherwise>
+ </choose>
+ from <include refid="pageTable"/> <include refid="pageFilter"/>
+ order by id desc limit #{size} offset #{offset}
+</select>
+<select id="pageCount" resultType="long">select count(*) from <include refid="pageTable"/> <include refid="pageFilter"/></select>
+</mapper>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.mapper.UserMapper">
+<select id="findById" resultType="com.mall.pojo.User">SELECT * FROM mall_user WHERE id=#{id}</select>
+<select id="findByUsername" resultType="com.mall.pojo.User">SELECT * FROM mall_user WHERE username=#{username}</select>
+<insert id="insert">INSERT INTO mall_user(username,password_hash,nickname) VALUES(#{username},#{passwordHash},#{nickname})</insert>
+<update id="updateNickname">UPDATE mall_user SET nickname=#{nickname} WHERE id=#{id}</update>
+<update id="updatePassword">UPDATE mall_user SET password_hash=#{hash},session_version=session_version+1 WHERE id=#{id} AND password_hash=#{oldHash}</update>
+</mapper>
